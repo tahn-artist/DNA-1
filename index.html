@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tahn DNA Spatial Bar Visualizer</title>
+  <style>
+    :root {
+      --bg: #0a0b10;
+      --panel: #12141b;
+      --panel-2: #171a24;
+      --line: #2a3040;
+      --text: #eef2ff;
+      --muted: #9aa3b8;
+      --accent: #d3b06b;
+      --a: #67d7ff;
+      --c: #ffc857;
+      --g: #ff6db2;
+      --t: #f5f7ff;
+      --shadow: 0 16px 48px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(211,176,107,.08), transparent 28%),
+        radial-gradient(circle at 82% 20%, rgba(103,215,255,.07), transparent 24%),
+        linear-gradient(180deg, #0b0d13 0%, #090a0f 100%);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1.68fr 0.72fr;
+      gap: 16px;
+      padding: 16px;
+    }
+
+    .panel {
+      min-height: 0;
+      background: linear-gradient(180deg, rgba(24,27,36,.98), rgba(17,19,26,.98));
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,.04), transparent 14%, transparent 88%, rgba(255,255,255,.02));
+    }
+
+    .panel-header {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+    }
+
+    .title-wrap { display: flex; flex-direction: column; gap: 6px; }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    h1, h2 {
+      margin: 0;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    h1 { font-size: 21px; }
+    h2 { font-size: 17px; }
+
+    .sub {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn, .file-label {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.1);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      color: var(--text);
+      border-radius: 999px;
+      padding: 10px 15px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease, background .15s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .btn:hover, .file-label:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255,255,255,.18);
+      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.05));
+    }
+
+    .btn.primary {
+      background: linear-gradient(180deg, rgba(211,176,107,.26), rgba(211,176,107,.12));
+      border-color: rgba(211,176,107,.38);
+    }
+
+    input[type="file"] { display: none; }
+
+    .left-body {
+      height: calc(100% - 82px);
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 16px 18px 0;
+    }
+
+    .stat {
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 16px;
+      padding: 12px 14px;
+      min-width: 0;
+    }
+
+    .stat .label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      margin-bottom: 8px;
+    }
+
+    .stat .value {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history {
+      padding: 16px 18px 18px;
+      overflow: auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .history::-webkit-scrollbar { width: 12px; }
+    .history::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,.12);
+      border-radius: 999px;
+      border: 3px solid transparent;
+      background-clip: padding-box;
+    }
+
+    .entry {
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 18px;
+      padding: 14px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.015)),
+        rgba(0,0,0,.15);
+      display: grid;
+      gap: 10px;
+    }
+
+    .entry-top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .entry-chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.06);
+      color: #dbe2f3;
+    }
+
+    .clip-wrap {
+      display: grid;
+      grid-template-columns: 76px 132px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .clip-box {
+      width: 132px;
+      height: 84px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.08);
+      overflow: hidden;
+      background: #06080d;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.02);
+    }
+
+    .clip-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: saturate(.9) contrast(1.05);
+    }
+
+    .clip-meta {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .seq-line, .num-line {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .line-label {
+      min-width: 76px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      padding-top: 4px;
+    }
+
+    .sequence, .numbers {
+      flex: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 2px;
+      align-items: center;
+      font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+      font-size: 18px;
+      line-height: 1.45;
+    }
+
+    .base-char, .num-char {
+      min-width: 12px;
+      text-align: center;
+      text-shadow: 0 0 10px rgba(255,255,255,.04);
+      position: relative;
+    }
+
+    .base-char.A, .num-char.A { color: var(--a); }
+    .base-char.C, .num-char.C { color: var(--c); }
+    .base-char.G, .num-char.G { color: var(--g); }
+    .base-char.T, .num-char.T { color: var(--t); }
+
+    .bar-wrap {
+      display: grid;
+      grid-template-columns: 76px 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .bar-canvas, .cube-canvas {
+      width: 100%;
+      display: block;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,0)),
+        radial-gradient(circle at 20% 40%, rgba(255,255,255,.035), transparent 36%),
+        #0d1017;
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 16px;
+    }
+
+    .bar-canvas { height: 118px; }
+    .cube-canvas { height: 134px; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+      justify-content: flex-end;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.05);
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.15);
+    }
+
+    .swatch.a { background: var(--a); }
+    .swatch.c { background: var(--c); }
+    .swatch.g { background: var(--g); }
+    .swatch.t { background: var(--t); }
+
+    .right-body {
+      height: calc(100% - 82px);
+      display: grid;
+      grid-template-rows: auto minmax(220px, 0.92fr) auto auto;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .dropzone {
+      border: 1px dashed rgba(255,255,255,.16);
+      border-radius: 18px;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+      background: rgba(255,255,255,.02);
+      transition: border-color .15s ease, background .15s ease, transform .15s ease;
+    }
+
+    .dropzone.active {
+      border-color: rgba(211,176,107,.5);
+      background: rgba(211,176,107,.07);
+      transform: translateY(-1px);
+    }
+
+    .drop-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .preview-shell {
+      min-height: 0;
+      border-radius: 18px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,.01)),
+        #0c0f15;
+      border: 1px solid rgba(255,255,255,.07);
+      display: grid;
+      place-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .preview-empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px;
+      line-height: 1.65;
+      max-width: 280px;
+      font-size: 13px;
+    }
+
+    #previewImage, #previewVideo {
+      max-width: 100%;
+      max-height: 100%;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+      background: #000;
+    }
+
+    .meta-box {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .meta-card {
+      border-radius: 16px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.06);
+    }
+
+    .meta-card .k {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .meta-card .v {
+      font-size: 13px;
+      word-break: break-word;
+      line-height: 1.45;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+      padding: 0 2px;
+    }
+
+    .mono { font-family: "SFMono-Regular", Consolas, Menlo, monospace; }
+
+    @media (max-width: 1220px) {
+      .app {
+        grid-template-columns: 1.42fr .82fr;
+      }
+    }
+
+    @media (max-width: 1080px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.1fr .95fr;
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+      }
+
+      body { overflow: auto; }
+
+      .panel { min-height: 420px; }
+      .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .meta-box { grid-template-columns: 1fr; }
+      .right-body { grid-template-rows: auto minmax(260px, .9fr) auto auto; }
+    }
+
+    @media (max-width: 760px) {
+      .app { padding: 12px; gap: 12px; }
+      .panel-header { padding: 14px; }
+      .right-body, .history { padding: 14px; }
+      .status-grid { padding: 14px 14px 0; grid-template-columns: 1fr; }
+      .bar-wrap, .clip-wrap { grid-template-columns: 1fr; }
+      .line-label { min-width: auto; }
+      .sequence, .numbers { font-size: 16px; }
+      .clip-box { width: 100%; height: 160px; }
+      .controls, .legend { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="panel">
+      <div class="panel-header">
+        <div class="title-wrap">
+          <div class="eyebrow">TAHN DNA temporal extraction</div>
+          <h1>Tahn: 60-base DNA, numeric mapping, image clip, and dual spatial bars</h1>
+          <div class="sub">Every 5 seconds, the uploaded image or current video frame is sampled, converted into a SHA-256 based DNA sequence, mapped to numbers, and expanded into two spatial bar systems.</div>
+        </div>
+        <div class="legend" aria-label="Color legend">
+          <span class="legend-item"><span class="swatch a"></span>A / 0</span>
+          <span class="legend-item"><span class="swatch c"></span>C / 1</span>
+          <span class="legend-item"><span class="swatch g"></span>G / 2</span>
+          <span class="legend-item"><span class="swatch t"></span>T / 3</span>
+        </div>
+      </div>
+
+      <div class="left-body">
+        <div class="status-grid">
+          <div class="stat">
+            <div class="label">Sampling cycle</div>
+            <div class="value">5 sec</div>
+          </div>
+          <div class="stat">
+            <div class="label">Sequence length</div>
+            <div class="value">60 bases</div>
+          </div>
+          <div class="stat">
+            <div class="label">Current source</div>
+            <div class="value" id="sourceTypeStat">None</div>
+          </div>
+          <div class="stat">
+            <div class="label">Latest time slot</div>
+            <div class="value" id="timeSlotStat">Waiting</div>
+          </div>
+        </div>
+
+        <div class="history" id="history">
+          <div class="entry">
+            <div class="entry-top">
+              <div class="entry-chip-wrap">
+                <span class="chip">Before start</span>
+                <span class="chip">Waiting for upload</span>
+              </div>
+            </div>
+            <div class="sub">Upload an image or a video on the right. Sampling begins automatically. For video, the current playback frame is captured every 5 seconds. For images, the same source is re-sampled with a changing time-slot seed.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div class="title-wrap">
+          <div class="eyebrow">Source input</div>
+          <h2>Right panel: image or video input</h2>
+          <div class="sub">The input panel is reduced so the left-side data field remains more visible.</div>
+        </div>
+        <div class="controls">
+          <label class="file-label" for="fileInput">Choose file</label>
+          <button class="btn" id="toggleVideoBtn" type="button">Play / Pause</button>
+          <button class="btn" id="pickFolderBtn" type="button">Choose save folder</button>
+          <button class="btn" id="toggleAutoSaveBtn" type="button">Auto-save: Off</button>
+          <button class="btn primary" id="clearBtn" type="button">Clear log</button>
+        </div>
+      </div>
+
+      <div class="right-body">
+        <div class="dropzone" id="dropzone">
+          <div class="drop-top">
+            <div>
+              <div style="font-size:15px; font-weight:600; margin-bottom:4px;">Drag and drop or choose a file</div>
+              <div class="sub">Supported formats: image, video</div>
+            </div>
+            <input id="fileInput" type="file" accept="image/*,video/*" />
+          </div>
+        </div>
+
+        <div class="preview-shell" id="previewShell">
+          <div class="preview-empty" id="previewEmpty">
+            The uploaded image or video will appear here.<br />
+            The left panel will begin generating DNA and spatial bars immediately.
+          </div>
+          <img id="previewImage" alt="Preview image" />
+          <video id="previewVideo" playsinline muted loop controls></video>
+        </div>
+
+        <div class="meta-box">
+          <div class="meta-card">
+            <div class="k">File</div>
+            <div class="v" id="fileName">None</div>
+          </div>
+          <div class="meta-card">
+            <div class="k">Resolution / Duration</div>
+            <div class="v" id="fileMeta">Waiting</div>
+          </div>
+          <div class="meta-card">
+            <div class="k">Latest SHA-256</div>
+            <div class="v mono" id="latestHash">Waiting</div>
+          </div>
+          <div class="meta-card">
+            <div class="k">Save folder</div>
+            <div class="v" id="saveFolderStatus">Not selected</div>
+          </div>
+          <div class="meta-card">
+            <div class="k">Auto-save status</div>
+            <div class="v" id="autoSaveStatus">Off</div>
+          </div>
+        </div>
+
+        <div class="note">
+          The DNA conversion follows the uploaded PDF reference: hash value to DNA sequence logic. In this HTML, SHA-256 is sampled and each hexadecimal digit is mapped by remainder modulo 4 into A, C, G, T, then truncated to the first 60 bases. For automatic image saving to a chosen folder, use a Chromium browser such as Chrome or Edge and click Choose save folder first.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <canvas id="samplerCanvas" width="256" height="256" style="display:none"></canvas>
+  <canvas id="exportCanvas" width="1600" height="1024" style="display:none"></canvas>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const dropzone = document.getElementById('dropzone');
+    const previewImage = document.getElementById('previewImage');
+    const previewVideo = document.getElementById('previewVideo');
+    const previewEmpty = document.getElementById('previewEmpty');
+    const historyEl = document.getElementById('history');
+    const clearBtn = document.getElementById('clearBtn');
+    const toggleVideoBtn = document.getElementById('toggleVideoBtn');
+    const pickFolderBtn = document.getElementById('pickFolderBtn');
+    const toggleAutoSaveBtn = document.getElementById('toggleAutoSaveBtn');
+    const fileNameEl = document.getElementById('fileName');
+    const fileMetaEl = document.getElementById('fileMeta');
+    const latestHashEl = document.getElementById('latestHash');
+    const saveFolderStatusEl = document.getElementById('saveFolderStatus');
+    const autoSaveStatusEl = document.getElementById('autoSaveStatus');
+    const sourceTypeStat = document.getElementById('sourceTypeStat');
+    const timeSlotStat = document.getElementById('timeSlotStat');
+    const samplerCanvas = document.getElementById('samplerCanvas');
+    const exportCanvas = document.getElementById('exportCanvas');
+    const sctx = samplerCanvas.getContext('2d', { willReadFrequently: true });
+    const ectx = exportCanvas.getContext('2d');
+
+    const MAX_HISTORY = 12;
+    const SAMPLE_MS = 5000;
+    const SEQ_LENGTH = 60;
+
+    let currentFile = null;
+    let sourceKind = null;
+    let sourceUrl = null;
+    let timer = null;
+    let slotIndex = 0;
+    let saveDirectoryHandle = null;
+    let autoSaveEnabled = false;
+    let lastSavedFileName = null;
+
+    const baseByRemainder = ['A', 'C', 'G', 'T'];
+    const baseColor = {
+      A: getCSS('--a'),
+      C: getCSS('--c'),
+      G: getCSS('--g'),
+      T: getCSS('--t')
+    };
+    const supportsFolderSave = typeof window.showDirectoryPicker === 'function';
+
+    updateAutoSaveUI();
+
+    function getCSS(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function updateAutoSaveUI() {
+      toggleAutoSaveBtn.textContent = `Auto-save: ${autoSaveEnabled ? 'On' : 'Off'}`;
+      autoSaveStatusEl.textContent = autoSaveEnabled
+        ? (saveDirectoryHandle ? `On · ${saveDirectoryHandle.name}` : 'On · waiting for folder')
+        : 'Off';
+      saveFolderStatusEl.textContent = saveDirectoryHandle ? saveDirectoryHandle.name : 'Not selected';
+      pickFolderBtn.disabled = !supportsFolderSave;
+      if (!supportsFolderSave) {
+        pickFolderBtn.textContent = 'Folder save unsupported';
+      }
+    }
+
+    function resetPreview() {
+      previewImage.style.display = 'none';
+      previewVideo.style.display = 'none';
+      previewImage.removeAttribute('src');
+      previewVideo.pause();
+      previewVideo.removeAttribute('src');
+      previewVideo.load();
+      previewEmpty.style.display = 'block';
+      latestHashEl.textContent = 'Waiting';
+      fileMetaEl.textContent = 'Waiting';
+      fileNameEl.textContent = 'None';
+      sourceTypeStat.textContent = 'None';
+      timeSlotStat.textContent = 'Waiting';
+    }
+
+    function clearHistory(message = true) {
+      historyEl.innerHTML = '';
+      if (message) {
+        const el = document.createElement('div');
+        el.className = 'entry';
+        el.innerHTML = '<div class="entry-top"><div class="entry-chip-wrap"><span class="chip">Log cleared</span></div></div><div class="sub">New samples will accumulate again as soon as a source is active.</div>';
+        historyEl.appendChild(el);
+      }
+    }
+
+    clearBtn.addEventListener('click', () => {
+      clearHistory(true);
+      slotIndex = 0;
+      lastSavedFileName = null;
+      latestHashEl.textContent = 'Waiting';
+      timeSlotStat.textContent = 'Waiting';
+    });
+
+    toggleVideoBtn.addEventListener('click', () => {
+      if (sourceKind !== 'video') return;
+      if (previewVideo.paused) previewVideo.play().catch(() => {});
+      else previewVideo.pause();
+    });
+
+    pickFolderBtn.addEventListener('click', async () => {
+      if (!supportsFolderSave) {
+        alert('Choose save folder works in Chromium browsers such as Chrome or Edge.');
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'tahn-dna-export-folder' });
+        const permission = await verifyPermission(handle, true);
+        if (!permission) {
+          alert('Write permission to the selected folder was not granted.');
+          return;
+        }
+        saveDirectoryHandle = handle;
+        updateAutoSaveUI();
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          console.error(err);
+          alert('Could not open the folder picker.');
+        }
+      }
+    });
+
+    toggleAutoSaveBtn.addEventListener('click', async () => {
+      autoSaveEnabled = !autoSaveEnabled;
+      if (autoSaveEnabled && supportsFolderSave && !saveDirectoryHandle) {
+        try {
+          const handle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'tahn-dna-export-folder' });
+          const permission = await verifyPermission(handle, true);
+          if (!permission) {
+            autoSaveEnabled = false;
+          } else {
+            saveDirectoryHandle = handle;
+          }
+        } catch (err) {
+          autoSaveEnabled = false;
+        }
+      }
+      updateAutoSaveUI();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add('active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (evt === 'drop') {
+          const file = e.dataTransfer?.files?.[0];
+          if (file) handleFile(file);
+        }
+        dropzone.classList.remove('active');
+      });
+    });
+
+    async function handleFile(file) {
+      stopSampling();
+      slotIndex = 0;
+      currentFile = file;
+      sourceKind = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : null;
+      if (!sourceKind) {
+        alert('Only image or video files are supported.');
+        return;
+      }
+
+      if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+      sourceUrl = URL.createObjectURL(file);
+
+      lastSavedFileName = null;
+      updateAutoSaveUI();
+      fileNameEl.textContent = file.name;
+      sourceTypeStat.textContent = sourceKind === 'video' ? 'Video' : 'Image';
+      previewEmpty.style.display = 'none';
+      clearHistory(false);
+
+      if (sourceKind === 'image') {
+        previewImage.src = sourceUrl;
+        previewImage.style.display = 'block';
+        previewVideo.style.display = 'none';
+        await previewImage.decode().catch(() => {});
+        fileMetaEl.textContent = `${previewImage.naturalWidth} × ${previewImage.naturalHeight}`;
+      } else {
+        previewVideo.src = sourceUrl;
+        previewVideo.style.display = 'block';
+        previewImage.style.display = 'none';
+        await new Promise(resolve => {
+          previewVideo.onloadedmetadata = () => resolve();
+        });
+        fileMetaEl.textContent = `${Math.round(previewVideo.videoWidth)} × ${Math.round(previewVideo.videoHeight)} / ${formatDuration(previewVideo.duration)}`;
+        previewVideo.play().catch(() => {});
+      }
+
+      await sampleNow();
+      timer = setInterval(sampleNow, SAMPLE_MS);
+    }
+
+    function stopSampling() {
+      if (timer) clearInterval(timer);
+      timer = null;
+    }
+
+    async function sampleNow() {
+      if (!currentFile || !sourceKind) return;
+      slotIndex += 1;
+      const frameBytes = await captureBytes();
+      const frameClip = samplerCanvas.toDataURL('image/jpeg', 0.88);
+      const seedBytes = new TextEncoder().encode(`|slot:${slotIndex}|source:${sourceKind}|`);
+      const merged = concatUint8Arrays([frameBytes, seedBytes]);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', merged);
+      const hashHex = bufferToHex(hashBuffer);
+      latestHashEl.textContent = hashHex;
+      timeSlotStat.textContent = `${slotIndex * 5} sec`;
+
+      const dna = hexToDNA(hashHex).slice(0, SEQ_LENGTH);
+      const nums = dnaToNumbers(dna);
+      const spatialSeed = await secondarySeed(hashHex, slotIndex);
+      const entryData = {
+        dna,
+        nums,
+        hashHex,
+        spatialSeed,
+        slotIndex,
+        kind: sourceKind,
+        videoTime: sourceKind === 'video' ? previewVideo.currentTime : null,
+        frameClip
+      };
+      const saved = appendEntry(entryData);
+      if (autoSaveEnabled) {
+        await autoSaveEntryImage(entryData, saved.entry, saved.barCanvas, saved.cubeCanvas);
+      }
+    }
+
+    async function captureBytes() {
+      const maxSide = 256;
+      if (sourceKind === 'image') {
+        const w = previewImage.naturalWidth || 1;
+        const h = previewImage.naturalHeight || 1;
+        const scale = Math.min(maxSide / w, maxSide / h, 1);
+        samplerCanvas.width = Math.max(1, Math.round(w * scale));
+        samplerCanvas.height = Math.max(1, Math.round(h * scale));
+        sctx.clearRect(0, 0, samplerCanvas.width, samplerCanvas.height);
+        sctx.drawImage(previewImage, 0, 0, samplerCanvas.width, samplerCanvas.height);
+      } else {
+        const w = previewVideo.videoWidth || 1;
+        const h = previewVideo.videoHeight || 1;
+        const scale = Math.min(maxSide / w, maxSide / h, 1);
+        samplerCanvas.width = Math.max(1, Math.round(w * scale));
+        samplerCanvas.height = Math.max(1, Math.round(h * scale));
+        sctx.clearRect(0, 0, samplerCanvas.width, samplerCanvas.height);
+        sctx.drawImage(previewVideo, 0, 0, samplerCanvas.width, samplerCanvas.height);
+      }
+      const imageData = sctx.getImageData(0, 0, samplerCanvas.width, samplerCanvas.height);
+      return new Uint8Array(imageData.data.buffer.slice(0));
+    }
+
+    async function secondarySeed(hashHex, idx) {
+      const data = new TextEncoder().encode(`${hashHex}|space|${idx}`);
+      const buffer = await crypto.subtle.digest('SHA-256', data);
+      return new Uint8Array(buffer);
+    }
+
+    function hexToDNA(hex) {
+      return [...hex].map(ch => {
+        const value = parseInt(ch, 16);
+        return baseByRemainder[value % 4];
+      }).join('');
+    }
+
+    function dnaToNumbers(dna) {
+      return [...dna].map(base => ({ A: '0', C: '1', G: '2', T: '3' }[base])).join('');
+    }
+
+    function appendEntry({ dna, nums, hashHex, spatialSeed, slotIndex, kind, videoTime, frameClip }) {
+      const entry = document.createElement('div');
+      entry.className = 'entry';
+
+      const timeText = kind === 'video' && Number.isFinite(videoTime)
+        ? `Slot ${slotIndex} · video frame ${formatDuration(videoTime)}`
+        : `Slot ${slotIndex} · image source`;
+
+      const dnaHTML = [...dna].map(base => `<span class="base-char ${base}">${base}</span>`).join('');
+      const numHTML = [...nums].map((num, i) => {
+        const base = dna[i];
+        return `<span class="num-char ${base}">${num}</span>`;
+      }).join('');
+
+      entry.innerHTML = `
+        <div class="entry-top">
+          <div class="entry-chip-wrap">
+            <span class="chip">${kind === 'video' ? 'Video sample' : 'Image sample'}</span>
+            <span class="chip">${timeText}</span>
+            <span class="chip mono">SHA-256 / first 60 bases</span>
+          </div>
+          <div class="mono" style="font-size:11px; color:#7f8aa3;">${hashHex.slice(0, 24)}…</div>
+        </div>
+        <div class="clip-wrap">
+          <div class="line-label">CLIP</div>
+          <div class="clip-box"><img src="${frameClip}" alt="Generated frame clip" /></div>
+          <div class="clip-meta">A new image clip is stored with each 5-second sample, so every DNA block keeps the visual source of that exact time slot.</div>
+        </div>
+        <div class="seq-line">
+          <div class="line-label">DNA</div>
+          <div class="sequence">${dnaHTML}</div>
+        </div>
+        <div class="num-line">
+          <div class="line-label">NUMBER</div>
+          <div class="numbers">${numHTML}</div>
+        </div>
+        <div class="bar-wrap">
+          <div class="line-label">SPACE BAR</div>
+          <canvas class="bar-canvas" width="1200" height="118"></canvas>
+        </div>
+        <div class="bar-wrap">
+          <div class="line-label">CUBIC BAR</div>
+          <canvas class="cube-canvas" width="1200" height="134"></canvas>
+        </div>
+      `;
+
+      historyEl.prepend(entry);
+      while (historyEl.children.length > MAX_HISTORY) {
+        historyEl.removeChild(historyEl.lastChild);
+      }
+
+      const barCanvas = entry.querySelector('.bar-canvas');
+      const cubeCanvas = entry.querySelector('.cube-canvas');
+      drawSpatialBar(barCanvas, dna, nums, spatialSeed, slotIndex);
+      drawCubicBar(cubeCanvas, dna, nums, spatialSeed, slotIndex);
+      return { entry, barCanvas, cubeCanvas };
+    }
+
+
+    async function verifyPermission(fileHandle, withWrite) {
+      const opts = withWrite ? { mode: 'readwrite' } : {};
+      if ((await fileHandle.queryPermission(opts)) === 'granted') return true;
+      if ((await fileHandle.requestPermission(opts)) === 'granted') return true;
+      return false;
+    }
+
+    async function autoSaveEntryImage(entryData, entryEl, barCanvas, cubeCanvas) {
+      if (!saveDirectoryHandle) return;
+      try {
+        const fileName = buildExportFileName(entryData);
+        const blob = await renderEntryToBlob(entryData, barCanvas, cubeCanvas);
+        const fileHandle = await saveDirectoryHandle.getFileHandle(fileName, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        lastSavedFileName = fileName;
+        autoSaveStatusEl.textContent = `Saved · ${fileName}`;
+      } catch (err) {
+        console.error(err);
+        autoSaveStatusEl.textContent = 'Save failed';
+      }
+    }
+
+    function buildExportFileName({ slotIndex, kind, videoTime, hashHex }) {
+      const safeKind = kind === 'video' ? 'video' : 'image';
+      const timePart = kind === 'video' && Number.isFinite(videoTime)
+        ? formatDuration(videoTime).replace(/:/g, '-')
+        : `slot-${String(slotIndex).padStart(3, '0')}`;
+      return `TAHN_DNA_${safeKind}_${String(slotIndex).padStart(3, '0')}_${timePart}_${hashHex.slice(0, 10)}.png`;
+    }
+
+    async function renderEntryToBlob({ dna, nums, hashHex, slotIndex, kind, videoTime, frameClip }, barCanvas, cubeCanvas) {
+      const canvas = exportCanvas;
+      const ctx = ectx;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#0b0d13');
+      bg.addColorStop(1, '#090a0f');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      drawGlow(ctx, W * 0.15, H * 0.12, 260, 'rgba(211,176,107,0.09)');
+      drawGlow(ctx, W * 0.78, H * 0.18, 220, 'rgba(103,215,255,0.07)');
+
+      roundedPanel(ctx, 18, 18, W - 36, H - 36, 26, 'rgba(20,23,31,0.98)', 'rgba(255,255,255,0.08)');
+
+      ctx.fillStyle = getCSS('--accent');
+      ctx.font = '600 18px Segoe UI, Arial, sans-serif';
+      ctx.fillText('Tahn DNA temporal extraction', 48, 64);
+
+      ctx.fillStyle = '#eef2ff';
+      ctx.font = '600 34px Segoe UI, Arial, sans-serif';
+      ctx.fillText('Auto-saved DNA sample', 48, 106);
+
+      ctx.fillStyle = '#9aa3b8';
+      ctx.font = '18px Segoe UI, Arial, sans-serif';
+      ctx.fillText('Every sample stores clip, DNA, numeric mapping, spatial bar, and cubic bar as one PNG.', 48, 138);
+
+      const chipY = 176;
+      const chips = [
+        kind === 'video' ? 'Video sample' : 'Image sample',
+        kind === 'video' && Number.isFinite(videoTime) ? `Frame ${formatDuration(videoTime)}` : 'Image source',
+        `Slot ${slotIndex}`,
+        'SHA-256 / first 60 bases'
+      ];
+      let chipX = 48;
+      ctx.font = '16px Segoe UI, Arial, sans-serif';
+      for (const chip of chips) {
+        const w = ctx.measureText(chip).width + 28;
+        roundedPanel(ctx, chipX, chipY - 22, w, 36, 18, 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.07)');
+        ctx.fillStyle = '#dbe2f3';
+        ctx.fillText(chip, chipX + 14, chipY + 2);
+        chipX += w + 12;
+      }
+
+      ctx.fillStyle = '#7f8aa3';
+      ctx.font = '15px Consolas, Menlo, monospace';
+      const hashShort = hashHex.length > 28 ? `${hashHex.slice(0, 28)}…` : hashHex;
+      ctx.fillText(hashShort, W - 48 - ctx.measureText(hashShort).width, 178);
+
+      const labelX = 48;
+      const contentX = 170;
+      const clipY = 226;
+      ctx.fillStyle = '#9aa3b8';
+      ctx.font = '18px Segoe UI, Arial, sans-serif';
+      ctx.fillText('CLIP', labelX, clipY + 44);
+
+      const clipImg = await loadImage(frameClip);
+      roundedClip(ctx, contentX, clipY, 200, 128, 18);
+      ctx.save();
+      roundRectPath(ctx, contentX, clipY, 200, 128, 18);
+      ctx.clip();
+      ctx.drawImage(clipImg, contentX, clipY, 200, 128);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, contentX, clipY, 200, 128, 18);
+      ctx.stroke();
+
+      ctx.fillStyle = '#9aa3b8';
+      ctx.font = '18px Segoe UI, Arial, sans-serif';
+      wrapText(ctx, 'A new image clip is stored with each 5-second sample, so every DNA block keeps the visual source of that exact time slot.', contentX + 228, clipY + 40, W - (contentX + 228) - 48, 28);
+
+      const dnaY = 394;
+      ctx.fillStyle = '#9aa3b8';
+      ctx.font = '18px Segoe UI, Arial, sans-serif';
+      ctx.fillText('DNA', labelX, dnaY);
+      drawSequenceLine(ctx, dna, contentX, dnaY, true);
+
+      const numY = 450;
+      ctx.fillStyle = '#9aa3b8';
+      ctx.font = '18px Segoe UI, Arial, sans-serif';
+      ctx.fillText('NUMBER', labelX, numY);
+      drawSequenceLine(ctx, nums, contentX, numY, false, dna);
+
+      const barY = 500;
+      ctx.fillStyle = '#9aa3b8';
+      ctx.font = '18px Segoe UI, Arial, sans-serif';
+      ctx.fillText('SPACE BAR', labelX, barY + 54);
+      drawCanvasIntoRounded(ctx, barCanvas, contentX, barY, W - contentX - 48, 150, 18);
+
+      const cubeY = 676;
+      ctx.fillStyle = '#9aa3b8';
+      ctx.font = '18px Segoe UI, Arial, sans-serif';
+      ctx.fillText('CUBIC BAR', labelX, cubeY + 58);
+      drawCanvasIntoRounded(ctx, cubeCanvas, contentX, cubeY, W - contentX - 48, 182, 18);
+
+      ctx.fillStyle = '#7f8aa3';
+      ctx.font = '14px Segoe UI, Arial, sans-serif';
+      const footer = lastSavedFileName ? `Previous save: ${lastSavedFileName}` : 'Automatic folder save enabled';
+      ctx.fillText(footer, 48, H - 48);
+
+      return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    }
+
+    function roundedPanel(ctx, x, y, w, h, r, fill, stroke) {
+      ctx.save();
+      roundRectPath(ctx, x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function roundRectPath(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    }
+
+    function drawGlow(ctx, x, y, radius, color) {
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      let yy = y;
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && n > 0) {
+          ctx.fillText(line.trim(), x, yy);
+          line = words[n] + ' ';
+          yy += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) ctx.fillText(line.trim(), x, yy);
+    }
+
+    function drawSequenceLine(ctx, text, x, y, isBase, dnaRef = null) {
+      ctx.font = '32px Consolas, Menlo, monospace';
+      let xx = x;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const base = isBase ? ch : dnaRef[i];
+        ctx.fillStyle = baseColor[base] || '#eef2ff';
+        ctx.fillText(ch, xx, y);
+        xx += ctx.measureText(ch).width + 7;
+      }
+    }
+
+    function drawCanvasIntoRounded(ctx, sourceCanvas, x, y, w, h, r) {
+      ctx.save();
+      roundRectPath(ctx, x, y, w, h, r);
+      ctx.clip();
+      ctx.drawImage(sourceCanvas, x, y, w, h);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      roundRectPath(ctx, x, y, w, h, r);
+      ctx.stroke();
+    }
+
+    function roundedClip(ctx, x, y, w, h, r) {
+      ctx.save();
+      roundRectPath(ctx, x, y, w, h, r);
+      ctx.restore();
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+    function drawSpatialBar(canvas, dna, nums, seedBytes, slotIndex) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, 'rgba(255,255,255,0.05)');
+      bgGrad.addColorStop(.4, 'rgba(255,255,255,0.00)');
+      bgGrad.addColorStop(1, 'rgba(0,0,0,0.18)');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      const noiseCount = 72;
+      for (let i = 0; i < noiseCount; i++) {
+        const x = (seedBytes[i % seedBytes.length] / 255) * w;
+        const y = (seedBytes[(i + 13) % seedBytes.length] / 255) * h;
+        const r = 0.4 + (seedBytes[(i + 29) % seedBytes.length] / 255) * 2.1;
+        ctx.fillStyle = `rgba(255,255,255,${0.03 + (seedBytes[(i + 7) % seedBytes.length] / 255) * 0.06})`;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const widths = [];
+      const gaps = [];
+      let total = 0;
+      for (let i = 0; i < dna.length; i++) {
+        const a = seedBytes[i % seedBytes.length];
+        const b = seedBytes[(i + 17) % seedBytes.length];
+        const c = seedBytes[(i + 33) % seedBytes.length];
+        const baseWidth = 10 + (a % 18);
+        let gap = 2 + (b % 12);
+        if (i % 7 === 0) gap += 8 + (c % 16);
+        widths.push(baseWidth);
+        gaps.push(gap);
+        total += baseWidth + gap;
+      }
+      total += 18;
+      const scale = Math.min(1, (w - 24) / total);
+
+      let x = 12;
+      const centerY = h * 0.55;
+
+      for (let i = 0; i < dna.length; i++) {
+        const base = dna[i];
+        const digit = Number(nums[i]);
+        const color = baseColor[base];
+        const segW = widths[i] * scale;
+        const gap = gaps[i] * scale;
+        const seedA = seedBytes[(i * 3) % seedBytes.length];
+        const seedB = seedBytes[(i * 5 + 7) % seedBytes.length];
+        const seedC = seedBytes[(i * 7 + 11) % seedBytes.length];
+        const mainHeight = 24 + digit * 14 + (seedA % 20);
+        const yOffset = Math.sin((i + slotIndex) * 0.35) * 8 + ((seedB / 255) - 0.5) * 18;
+        const y = centerY - mainHeight / 2 + yOffset;
+        const radius = Math.max(2, segW * 0.28);
+
+        const grad = ctx.createLinearGradient(x, y, x, y + mainHeight);
+        grad.addColorStop(0, addAlpha(color, 0.96));
+        grad.addColorStop(.55, addAlpha(color, 0.58));
+        grad.addColorStop(1, addAlpha(color, 0.18));
+        ctx.fillStyle = grad;
+        roundRect(ctx, x, y, segW, mainHeight, radius);
+        ctx.fill();
+
+        const microCount = 1 + (seedC % 3);
+        for (let m = 0; m < microCount; m++) {
+          const innerY = y + 4 + m * ((mainHeight - 12) / microCount);
+          const innerH = Math.max(2, (mainHeight / (microCount + 1)) * (0.35 + (seedA % 30) / 100));
+          ctx.fillStyle = addAlpha('#ffffff', 0.06 + (m * 0.03));
+          roundRect(ctx, x + 1.5, innerY, Math.max(1, segW - 3), innerH, 2);
+          ctx.fill();
+        }
+
+        if (i % 5 === 2) {
+          ctx.strokeStyle = addAlpha(color, 0.22);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x + segW * 0.5, y - 10);
+          ctx.lineTo(x + segW * 0.5, y + mainHeight + 10);
+          ctx.stroke();
+        }
+
+        x += segW + gap;
+      }
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(10, centerY);
+      ctx.lineTo(w - 10, centerY);
+      ctx.stroke();
+    }
+
+    function drawCubicBar(canvas, dna, nums, seedBytes, slotIndex) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, 'rgba(255,255,255,0.03)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.22)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const cube = 14;
+      const gapBase = 5;
+      const rowsBaseY = [28, 54, 80];
+      let x = 12;
+
+      for (let i = 0; i < dna.length; i++) {
+        const base = dna[i];
+        const digit = Number(nums[i]);
+        const color = baseColor[base];
+        const seedA = seedBytes[(i * 2) % seedBytes.length];
+        const seedB = seedBytes[(i * 3 + 9) % seedBytes.length];
+        const seedC = seedBytes[(i * 5 + 15) % seedBytes.length];
+        const stackCount = 1 + digit;
+        const extraGap = (seedA % 7);
+        const localGap = gapBase + extraGap + (i % 9 === 0 ? 10 : 0);
+        const topSkew = 4;
+        const sideDepth = 5;
+
+        for (let s = 0; s < stackCount; s++) {
+          const baseY = rowsBaseY[Math.min(2, s)] + ((seedB % 11) - 5) + Math.sin((slotIndex + i + s) * 0.35) * 2;
+          const y = baseY + (s * 11);
+
+          ctx.fillStyle = addAlpha(color, 0.88 - s * 0.12);
+          ctx.fillRect(x, y, cube, cube);
+
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + topSkew, y - topSkew);
+          ctx.lineTo(x + cube + topSkew, y - topSkew);
+          ctx.lineTo(x + cube, y);
+          ctx.closePath();
+          ctx.fillStyle = addAlpha('#ffffff', 0.14 + (seedC % 20) / 255);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(x + cube, y);
+          ctx.lineTo(x + cube + sideDepth, y - topSkew + 2);
+          ctx.lineTo(x + cube + sideDepth, y + cube - topSkew + 2);
+          ctx.lineTo(x + cube, y + cube);
+          ctx.closePath();
+          ctx.fillStyle = addAlpha(color, 0.35);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x, y, cube, cube);
+        }
+
+        if (i % 6 === 0) {
+          const ghostY = 18 + (seedA % 72);
+          ctx.fillStyle = addAlpha(color, 0.08);
+          ctx.fillRect(x - 1, ghostY, cube + 8, 2);
+        }
+
+        x += cube + localGap;
+        if (x > w - 34) break;
+      }
+
+      for (let r = 0; r < rowsBaseY.length; r++) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.beginPath();
+        ctx.moveTo(10, rowsBaseY[r] + 15);
+        ctx.lineTo(w - 10, rowsBaseY[r] + 15);
+        ctx.stroke();
+      }
+    }
+
+    function addAlpha(color, alpha) {
+      if (color.startsWith('#')) {
+        const hex = color.replace('#', '');
+        const size = hex.length === 3 ? 1 : 2;
+        const values = size === 1
+          ? [...hex].map(v => parseInt(v + v, 16))
+          : [hex.slice(0,2), hex.slice(2,4), hex.slice(4,6)].map(v => parseInt(v, 16));
+        return `rgba(${values[0]}, ${values[1]}, ${values[2]}, ${alpha})`;
+      }
+      return color;
+    }
+
+    function roundRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    }
+
+    function bufferToHex(buffer) {
+      return [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function concatUint8Arrays(arrays) {
+      const totalLength = arrays.reduce((sum, arr) => sum + arr.length, 0);
+      const result = new Uint8Array(totalLength);
+      let offset = 0;
+      for (const arr of arrays) {
+        result.set(arr, offset);
+        offset += arr.length;
+      }
+      return result;
+    }
+
+    function formatDuration(seconds) {
+      if (!Number.isFinite(seconds)) return '-';
+      const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+      const m = Math.floor((seconds / 60) % 60).toString().padStart(2, '0');
+      const h = Math.floor(seconds / 3600);
+      return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
+    }
+
+    window.addEventListener('beforeunload', () => {
+      stopSampling();
+      if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+    });
+
+    resetPreview();
+  </script>
+</body>
+</html>
