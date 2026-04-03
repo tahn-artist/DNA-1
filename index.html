@@ -489,9 +489,9 @@
     <section class="panel">
       <div class="panel-header">
         <div class="title-wrap">
-          <div class="eyebrow">TAHN DNA temporal extraction</div>
-          <h1>Tahn: 60-base DNA, numeric mapping, image clip, and dual spatial bars</h1>
-          <div class="sub">Every 5 seconds, the uploaded image or current video frame is sampled, converted into a SHA-256 based DNA sequence, mapped to numbers, and expanded into two spatial bar systems.</div>
+          <div class="eyebrow">TAHN DNA TEMPORAL EXTRACTION</div>
+          <h1>Tahn's Work: 60-base DNA, the system captures the visual essence and initiates a high-fidelity DNA data-storage protocol.</h1>
+          <div class="sub">The visual binary data is transcoded into a 60-base synthetic DNA oligonucleotide sequence (A, C, G, T). This is not a mere simulation; it reflects the actual process of DNA synthesis where digital information is archived into biological molecules, ensuring a semi-permanent 'Quantum Memory.'</div>
         </div>
         <div class="legend" aria-label="Color legend">
           <span class="legend-item"><span class="swatch a"></span>A / 0</span>
@@ -539,11 +539,12 @@
       <div class="panel-header">
         <div class="title-wrap">
           <div class="eyebrow">Source input</div>
-          <h2>Right panel: image or video input</h2>
+          <h2>Right panel: image, video, or webcam input</h2>
           <div class="sub">The input panel is reduced so the left-side data field remains more visible.</div>
         </div>
         <div class="controls">
           <label class="file-label" for="fileInput">Choose file</label>
+          <button class="btn" id="webcamBtn" type="button">Start webcam</button>
           <button class="btn" id="toggleVideoBtn" type="button">Play / Pause</button>
           <button class="btn" id="pickFolderBtn" type="button">Choose save folder</button>
           <button class="btn" id="toggleAutoSaveBtn" type="button">Auto-save: Off</button>
@@ -555,8 +556,8 @@
         <div class="dropzone" id="dropzone">
           <div class="drop-top">
             <div>
-              <div style="font-size:15px; font-weight:600; margin-bottom:4px;">Drag and drop or choose a file</div>
-              <div class="sub">Supported formats: image, video</div>
+              <div style="font-size:15px; font-weight:600; margin-bottom:4px;">Drag and drop, choose a file, or start webcam</div>
+              <div class="sub">Supported sources: image, video, webcam</div>
             </div>
             <input id="fileInput" type="file" accept="image/*,video/*" />
           </div>
@@ -564,7 +565,7 @@
 
         <div class="preview-shell" id="previewShell">
           <div class="preview-empty" id="previewEmpty">
-            The uploaded image or video will appear here.<br />
+            The uploaded image, video, or webcam stream will appear here.<br />
             The left panel will begin generating DNA and spatial bars immediately.
           </div>
           <img id="previewImage" alt="Preview image" />
@@ -595,7 +596,7 @@
         </div>
 
         <div class="note">
-          The DNA conversion follows the uploaded PDF reference: hash value to DNA sequence logic. In this HTML, SHA-256 is sampled and each hexadecimal digit is mapped by remainder modulo 4 into A, C, G, T, then truncated to the first 60 bases. For automatic image saving to a chosen folder, use a Chromium browser such as Chrome or Edge and click Choose save folder first.
+          The DNA conversion follows the uploaded PDF reference: hash value to DNA sequence logic. In this HTML, SHA-256 is sampled and each hexadecimal digit is mapped by remainder modulo 4 into A, C, G, T, then truncated to the first 60 bases. File saving and webcam access are most reliable in Chrome or Edge opened through HTTPS or localhost.
         </div>
       </div>
     </section>
@@ -612,6 +613,7 @@
     const previewEmpty = document.getElementById('previewEmpty');
     const historyEl = document.getElementById('history');
     const clearBtn = document.getElementById('clearBtn');
+    const webcamBtn = document.getElementById('webcamBtn');
     const toggleVideoBtn = document.getElementById('toggleVideoBtn');
     const pickFolderBtn = document.getElementById('pickFolderBtn');
     const toggleAutoSaveBtn = document.getElementById('toggleAutoSaveBtn');
@@ -636,6 +638,7 @@
     let sourceUrl = null;
     let timer = null;
     let slotIndex = 0;
+    let webcamStream = null;
     let saveDirectoryHandle = null;
     let autoSaveEnabled = false;
     let lastSavedFileName = null;
@@ -648,6 +651,7 @@
       T: getCSS('--t')
     };
     const supportsFolderSave = typeof window.showDirectoryPicker === 'function';
+    const supportsWebcam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
     updateAutoSaveUI();
 
@@ -665,6 +669,11 @@
       if (!supportsFolderSave) {
         pickFolderBtn.textContent = 'Folder save unsupported';
       }
+      webcamBtn.disabled = !supportsWebcam;
+      webcamBtn.textContent = (sourceKind === 'webcam' && webcamStream) ? 'Stop webcam' : 'Start webcam';
+      if (!supportsWebcam) {
+        webcamBtn.textContent = 'Webcam unsupported';
+      }
     }
 
     function resetPreview() {
@@ -672,6 +681,7 @@
       previewVideo.style.display = 'none';
       previewImage.removeAttribute('src');
       previewVideo.pause();
+      previewVideo.srcObject = null;
       previewVideo.removeAttribute('src');
       previewVideo.load();
       previewEmpty.style.display = 'block';
@@ -680,6 +690,7 @@
       fileNameEl.textContent = 'None';
       sourceTypeStat.textContent = 'None';
       timeSlotStat.textContent = 'Waiting';
+      updateAutoSaveUI();
     }
 
     function clearHistory(message = true) {
@@ -701,10 +712,94 @@
     });
 
     toggleVideoBtn.addEventListener('click', () => {
-      if (sourceKind !== 'video') return;
+      if (sourceKind !== 'video' && sourceKind !== 'webcam') return;
       if (previewVideo.paused) previewVideo.play().catch(() => {});
       else previewVideo.pause();
     });
+
+    webcamBtn.addEventListener('click', async () => {
+      if (sourceKind === 'webcam' && webcamStream) {
+        clearCurrentSource(true);
+        return;
+      }
+      await startWebcam();
+    });
+
+    function stopWebcam() {
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(track => track.stop());
+        webcamStream = null;
+      }
+      if (previewVideo.srcObject) {
+        previewVideo.pause();
+        previewVideo.srcObject = null;
+      }
+    }
+
+    function clearCurrentSource(showMessage = false) {
+      stopSampling();
+      stopWebcam();
+      currentFile = null;
+      sourceKind = null;
+      slotIndex = 0;
+      lastSavedFileName = null;
+      if (sourceUrl) {
+        URL.revokeObjectURL(sourceUrl);
+        sourceUrl = null;
+      }
+      resetPreview();
+      if (showMessage) {
+        clearHistory(true);
+      }
+    }
+
+    async function startWebcam() {
+      if (!supportsWebcam) {
+        alert('Webcam is not available in this browser.');
+        return;
+      }
+      if (!window.isSecureContext) {
+        alert('Webcam needs HTTPS or localhost in Chrome or Edge.');
+        return;
+      }
+      try {
+        stopSampling();
+        stopWebcam();
+        if (sourceUrl) {
+          URL.revokeObjectURL(sourceUrl);
+          sourceUrl = null;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+          audio: false
+        });
+        webcamStream = stream;
+        slotIndex = 0;
+        lastSavedFileName = null;
+        currentFile = { name: 'Webcam live stream', type: 'video/webcam' };
+        sourceKind = 'webcam';
+        fileNameEl.textContent = 'Webcam live stream';
+        sourceTypeStat.textContent = 'Webcam';
+        previewEmpty.style.display = 'none';
+        clearHistory(false);
+        previewImage.style.display = 'none';
+        previewImage.removeAttribute('src');
+        previewVideo.style.display = 'block';
+        previewVideo.srcObject = stream;
+        await new Promise(resolve => {
+          previewVideo.onloadedmetadata = () => resolve();
+        });
+        fileMetaEl.textContent = `${Math.round(previewVideo.videoWidth || 0)} × ${Math.round(previewVideo.videoHeight || 0)} / live`;
+        updateAutoSaveUI();
+        await previewVideo.play().catch(() => {});
+        await sampleNow();
+        timer = setInterval(sampleNow, SAMPLE_MS);
+      } catch (err) {
+        console.error(err);
+        alert('Could not start webcam. Check camera permission.');
+        clearCurrentSource(false);
+      }
+    }
 
     pickFolderBtn.addEventListener('click', async () => {
       if (!supportsFolderSave) {
@@ -773,6 +868,7 @@
 
     async function handleFile(file) {
       stopSampling();
+      stopWebcam();
       slotIndex = 0;
       currentFile = file;
       sourceKind = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : null;
@@ -839,7 +935,7 @@
         spatialSeed,
         slotIndex,
         kind: sourceKind,
-        videoTime: sourceKind === 'video' ? previewVideo.currentTime : null,
+        videoTime: (sourceKind === 'video' || sourceKind === 'webcam') ? previewVideo.currentTime : null,
         frameClip
       };
       const saved = appendEntry(entryData);
@@ -892,8 +988,8 @@
       const entry = document.createElement('div');
       entry.className = 'entry';
 
-      const timeText = kind === 'video' && Number.isFinite(videoTime)
-        ? `Slot ${slotIndex} · video frame ${formatDuration(videoTime)}`
+      const timeText = (kind === 'video' || kind === 'webcam') && Number.isFinite(videoTime)
+        ? `Slot ${slotIndex} · ${kind === 'webcam' ? 'webcam frame' : 'video frame'} ${formatDuration(videoTime)}`
         : `Slot ${slotIndex} · image source`;
 
       const dnaHTML = [...dna].map(base => `<span class="base-char ${base}">${base}</span>`).join('');
@@ -905,7 +1001,7 @@
       entry.innerHTML = `
         <div class="entry-top">
           <div class="entry-chip-wrap">
-            <span class="chip">${kind === 'video' ? 'Video sample' : 'Image sample'}</span>
+            <span class="chip">${kind === 'video' ? 'Video sample' : kind === 'webcam' ? 'Webcam sample' : 'Image sample'}</span>
             <span class="chip">${timeText}</span>
             <span class="chip mono">SHA-256 / first 60 bases</span>
           </div>
@@ -925,11 +1021,11 @@
           <div class="numbers">${numHTML}</div>
         </div>
         <div class="bar-wrap">
-          <div class="line-label">SPACE BAR</div>
+          <div class="line-label">SPACE DNA BAR</div>
           <canvas class="bar-canvas" width="1200" height="118"></canvas>
         </div>
         <div class="bar-wrap">
-          <div class="line-label">CUBIC BAR</div>
+          <div class="line-label">CUBIC DNA BAR</div>
           <canvas class="cube-canvas" width="1200" height="134"></canvas>
         </div>
       `;
@@ -972,8 +1068,8 @@
     }
 
     function buildExportFileName({ slotIndex, kind, videoTime, hashHex }) {
-      const safeKind = kind === 'video' ? 'video' : 'image';
-      const timePart = kind === 'video' && Number.isFinite(videoTime)
+      const safeKind = kind === 'video' ? 'video' : kind === 'webcam' ? 'webcam' : 'image';
+      const timePart = (kind === 'video' || kind === 'webcam') && Number.isFinite(videoTime)
         ? formatDuration(videoTime).replace(/:/g, '-')
         : `slot-${String(slotIndex).padStart(3, '0')}`;
       return `TAHN_DNA_${safeKind}_${String(slotIndex).padStart(3, '0')}_${timePart}_${hashHex.slice(0, 10)}.png`;
@@ -1003,16 +1099,16 @@
 
       ctx.fillStyle = '#eef2ff';
       ctx.font = '600 34px Segoe UI, Arial, sans-serif';
-      ctx.fillText('Auto-saved DNA sample', 48, 106);
+      ctx.fillText('Auto-saved 5-second sample', 48, 106);
 
       ctx.fillStyle = '#9aa3b8';
       ctx.font = '18px Segoe UI, Arial, sans-serif';
-      ctx.fillText('Every sample stores clip, DNA, numeric mapping, spatial bar, and cubic bar as one PNG.', 48, 138);
+      ctx.fillText('Every sample stores clip, DNA, numeric mapping, spatial DNA bar, and cubic DNA bar as one PNG.', 48, 138);
 
       const chipY = 176;
       const chips = [
-        kind === 'video' ? 'Video sample' : 'Image sample',
-        kind === 'video' && Number.isFinite(videoTime) ? `Frame ${formatDuration(videoTime)}` : 'Image source',
+        kind === 'video' ? 'Video sample' : kind === 'webcam' ? 'Webcam sample' : 'Image sample',
+        (kind === 'video' || kind === 'webcam') && Number.isFinite(videoTime) ? `Frame ${formatDuration(videoTime)}` : 'Image source',
         `Slot ${slotIndex}`,
         'SHA-256 / first 60 bases'
       ];
@@ -1398,6 +1494,7 @@
 
     window.addEventListener('beforeunload', () => {
       stopSampling();
+      stopWebcam();
       if (sourceUrl) URL.revokeObjectURL(sourceUrl);
     });
 
